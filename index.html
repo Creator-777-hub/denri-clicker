@@ -19,13 +19,15 @@ body {
   text-align: center;
   display: flex;
   justify-content: center;
-  align-items: center;
+  align-items: flex-start;
+  overflow-y: auto;
 }
 
 .game {
   width: 100%;
   max-width: 420px;
   padding: 25px;
+  padding-bottom: 50px;
 }
 
 h1 {
@@ -95,12 +97,10 @@ button.upgrade {
 .achievement h3 {
   margin-top: 0;
 }
-
 </style>
 </head>
 
 <body>
-
 <div class="game">
 
 <h1>👑 DENRI CLICKER</h1>
@@ -112,11 +112,8 @@ button.upgrade {
 <button id="coin">👑</button>
 
 <div class="stats">
-
 <p>👆 Кліки: <span id="clicks">0</span></p>
-
 <p>⚡ Сила кліку: <span id="power">1</span></p>
-
 </div>
 
 <button class="upgrade" onclick="upgrade()">
@@ -124,35 +121,24 @@ button.upgrade {
 </button>
 
 <div class="achievements">
-
 <h2>🏆 Досягнення</h2>
 
 <div class="achievement locked" id="rich">
-
 <h3>💰 Багатій</h3>
-
 <p>Досягни 1 000 монет</p>
-
 <p id="richStatus">🔒 Не отримано</p>
-
 </div>
 
 <div class="achievement locked" id="millionaire">
-
 <h3>🤑 Мільйонер</h3>
-
 <p>Досягни 1 000 000 монет</p>
-
 <p id="millionaireStatus">🔒 Не отримано</p>
-
 </div>
-
 </div>
 
 </div>
 
 <script>
-
 let coins = Number(localStorage.coins || 0);
 let clicks = Number(localStorage.clicks || 0);
 let power = Number(localStorage.power || 1);
@@ -162,74 +148,55 @@ let rich = localStorage.rich === "true";
 let millionaire = localStorage.millionaire === "true";
 
 function checkAchievements() {
+  if (coins >= 1000) rich = true;
+  if (coins >= 1000000) millionaire = true;
 
-if (coins >= 1000) {
-rich = true;
-}
+  localStorage.rich = rich;
+  localStorage.millionaire = millionaire;
 
-if (coins >= 1000000) {
-millionaire = true;
-}
+  document.getElementById("rich").className =
+    "achievement " + (rich ? "unlocked" : "locked");
 
-localStorage.rich = rich;
-localStorage.millionaire = millionaire;
+  document.getElementById("millionaire").className =
+    "achievement " + (millionaire ? "unlocked" : "locked");
 
-document.getElementById("rich").className =
-"achievement " + (rich ? "unlocked" : "locked");
+  document.getElementById("richStatus").textContent =
+    rich ? "🏆 Отримано!" : "🔒 Не отримано";
 
-document.getElementById("millionaire").className =
-"achievement " + (millionaire ? "unlocked" : "locked");
-
-document.getElementById("richStatus").textContent =
-rich ? "🏆 Отримано!" : "🔒 Не отримано";
-
-document.getElementById("millionaireStatus").textContent =
-millionaire ? "👑 Отримано!" : "🔒 Не отримано";
-
+  document.getElementById("millionaireStatus").textContent =
+    millionaire ? "👑 Отримано!" : "🔒 Не отримано";
 }
 
 function update() {
+  document.getElementById("coins").textContent = coins;
+  document.getElementById("clicks").textContent = clicks;
+  document.getElementById("power").textContent = power;
+  document.getElementById("cost").textContent = cost;
 
-document.getElementById("coins").textContent = coins;
-document.getElementById("clicks").textContent = clicks;
-document.getElementById("power").textContent = power;
-document.getElementById("cost").textContent = cost;
+  localStorage.coins = coins;
+  localStorage.clicks = clicks;
+  localStorage.power = power;
+  localStorage.cost = cost;
 
-localStorage.coins = coins;
-localStorage.clicks = clicks;
-localStorage.power = power;
-localStorage.cost = cost;
-
-checkAchievements();
-
+  checkAchievements();
 }
 
 document.getElementById("coin").onclick = () => {
-
-coins += power;
-clicks++;
-
-update();
-
+  coins += power;
+  clicks++;
+  update();
 };
 
 function upgrade() {
-
-if (coins >= cost) {
-
-coins -= cost;
-power++;
-cost *= 2;
-
-update();
-
-}
-
+  if (coins >= cost) {
+    coins -= cost;
+    power++;
+    cost *= 2;
+    update();
+  }
 }
 
 update();
-
 </script>
-
 </body>
 </html>
