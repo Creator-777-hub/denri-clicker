@@ -6,19 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DENRI CLICKER</title>
 
-<!-- Google Analytics -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-298RHSQYWH"></script>
-<script>
-window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
-gtag('config', 'G-298RHSQYWH');
-</script>
-
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
@@ -30,7 +19,6 @@ body {
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  overflow-y: auto;
 }
 
 .game {
@@ -40,15 +28,9 @@ body {
   padding-bottom: 50px;
 }
 
-h1 {
-  color: #c78aff;
-  font-size: 34px;
-}
+h1 { color: #c78aff; font-size: 34px; }
 
-.coins {
-  font-size: 30px;
-  margin: 25px;
-}
+.coins { font-size: 30px; margin: 25px; }
 
 #coin {
   width: 190px;
@@ -60,14 +42,11 @@ h1 {
   font-size: 75px;
   box-shadow: 0 0 35px #a855f7;
   cursor: pointer;
-  transition: transform .08s;
 }
 
-#coin:active {
-  transform: scale(.92);
-}
+#coin:active { transform: scale(.92); }
 
-.stats, .achievements {
+.stats, .achievements, .leaderboard {
   margin-top: 25px;
   background: #211035;
   padding: 18px;
@@ -95,18 +74,40 @@ button.upgrade {
   text-align: left;
 }
 
-.locked {
-  opacity: .45;
-}
+.locked { opacity: .45; }
 
 .unlocked {
   border-color: #e9bd43;
   box-shadow: 0 0 12px #a855f7;
 }
 
-.achievement h3 {
-  margin-top: 0;
+#nickname {
+  padding: 12px;
+  border-radius: 10px;
+  border: 0;
+  width: 65%;
 }
+
+#saveNickname {
+  padding: 12px;
+  border-radius: 10px;
+  border: 0;
+  background: #a855f7;
+  color: white;
+  margin-top: 8px;
+}
+
+.leader-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px;
+  margin: 7px 0;
+  background: #351b50;
+  border-radius: 8px;
+  gap: 8px;
+}
+
+#firebaseStatus { font-size: 12px; color: #c78aff; }
 </style>
 </head>
 
@@ -114,6 +115,14 @@ button.upgrade {
 <div class="game">
 
 <h1>👑 DENRI CLICKER</h1>
+
+<div>
+  <input id="nickname" type="text"
+    placeholder="Введи свій нік" maxlength="20">
+  <br>
+  <button id="saveNickname">Зберегти нік</button>
+  <p id="firebaseStatus">Підключення...</p>
+</div>
 
 <div class="coins">
 🪙 <span id="coins">0</span>
@@ -126,7 +135,7 @@ button.upgrade {
 <p>⚡ Сила кліку: <span id="power">1</span></p>
 </div>
 
-<button class="upgrade" onclick="upgrade()">
+<button class="upgrade" id="upgrade">
 ⚡ Покращити — <span id="cost">50</span> 🪙
 </button>
 
@@ -146,9 +155,51 @@ button.upgrade {
 </div>
 </div>
 
+<div class="leaderboard">
+<h2>🏆 ТАБЛИЦЯ ЛІДЕРІВ</h2>
+<div id="leaderboardList">Завантаження...</div>
 </div>
 
-<script>
+</div>
+
+<script type="module">
+import { initializeApp } from
+"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+import {
+  getAuth,
+  signInAnonymously
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  collection,
+  query,
+  orderBy,
+  limit,
+  onSnapshot
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ТВОЯ КОНФІГУРАЦІЯ FIREBASE
+const firebaseConfig = {
+  apiKey: "AIzaSyA7NlJOSitMZb5InF4NwbeqJzwWOgqn0UY",
+  authDomain: "denri-chess-8c299.firebaseapp.com",
+  projectId: "denri-chess-8c299",
+  storageBucket: "denri-chess-8c299.firebasestorage.app",
+  messagingSenderId: "197546699565",
+  appId: "1:197546699565:web:6054d0ef699d0db42601a4",
+  measurementId: "G-GCGBYRP8N4"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let uid = null;
+let saveTimer = null;
+
 let coins = Number(localStorage.coins || 0);
 let clicks = Number(localStorage.clicks || 0);
 let power = Number(localStorage.power || 1);
@@ -156,6 +207,10 @@ let cost = Number(localStorage.cost || 50);
 
 let rich = localStorage.rich === "true";
 let millionaire = localStorage.millionaire === "true";
+let nickname = localStorage.nickname || "";
+
+const nicknameInput = document.getElementById("nickname");
+nicknameInput.value = nickname;
 
 function checkAchievements() {
   if (coins >= 1000) rich = true;
@@ -189,7 +244,46 @@ function update() {
   localStorage.cost = cost;
 
   checkAchievements();
+  scheduleSave();
 }
+
+async function saveScore() {
+  if (!uid || !nickname.trim()) return;
+
+  try {
+    await setDoc(doc(db, "leaderboard", uid), {
+      nickname: nickname.trim(),
+      coins: Math.floor(coins),
+      clicks: Math.floor(clicks)
+    });
+    document.getElementById("firebaseStatus").textContent =
+      "🟢 Результат збережено";
+  } catch (error) {
+    console.error(error);
+    document.getElementById("firebaseStatus").textContent =
+      "🔴 Помилка збереження";
+  }
+}
+
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveScore, 1000);
+}
+
+document.getElementById("saveNickname").onclick = async () => {
+  const value = nicknameInput.value.trim();
+
+  if (!value) {
+    alert("Введи нік!");
+    return;
+  }
+
+  nickname = value.slice(0, 20);
+  localStorage.nickname = nickname;
+
+  if (uid) await saveScore();
+  else alert("Зачекай на підключення Firebase.");
+};
 
 document.getElementById("coin").onclick = () => {
   coins += power;
@@ -197,16 +291,74 @@ document.getElementById("coin").onclick = () => {
   update();
 };
 
-function upgrade() {
+document.getElementById("upgrade").onclick = () => {
   if (coins >= cost) {
     coins -= cost;
     power++;
     cost *= 2;
     update();
   }
+};
+
+function loadLeaderboard() {
+  const q = query(
+    collection(db, "leaderboard"),
+    orderBy("coins", "desc"),
+    limit(10)
+  );
+
+  onSnapshot(q, (snapshot) => {
+    const list = document.getElementById("leaderboardList");
+    list.innerHTML = "";
+
+    let position = 1;
+
+    snapshot.forEach((player) => {
+      const data = player.data();
+
+      const row = document.createElement("div");
+      row.className = "leader-row";
+
+      const name = document.createElement("span");
+      name.textContent = `${position}. ${data.nickname || "Гравець"}`;
+
+      const score = document.createElement("span");
+      score.textContent = `🪙 ${data.coins || 0}`;
+
+      row.append(name, score);
+      list.appendChild(row);
+
+      position++;
+    });
+
+    if (!snapshot.size) {
+      list.textContent = "Поки немає гравців.";
+    }
+  }, (error) => {
+    console.error(error);
+    document.getElementById("leaderboardList").textContent =
+      "Не вдалося завантажити рейтинг.";
+  });
 }
 
 update();
+
+try {
+  await signInAnonymously(auth);
+  auth.onAuthStateChanged((user) => {
+    if (user) {
+      uid = user.uid;
+      document.getElementById("firebaseStatus").textContent =
+        "🟢 Firebase підключено";
+      loadLeaderboard();
+      saveScore();
+    }
+  });
+} catch (error) {
+  console.error(error);
+  document.getElementById("firebaseStatus").textContent =
+    "🔴 Помилка Firebase";
+}
 </script>
 
 </body>
